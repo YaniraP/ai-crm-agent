@@ -1,5 +1,6 @@
 import { io } from "next/cache";
 import { query } from "@/lib/db";
+import { DAYS_ERROR, DEFAULT_DAYS, isValidDays } from "@/lib/follow-up-days";
 import type { Contact } from "@/types/contact";
 
 // Row shape as returned by Postgres (snake_case). Private to this module.
@@ -93,6 +94,45 @@ export async function getContacts(search?: string): Promise<Contact[]> {
        WHERE $1::text IS NULL OR name ~* $1 OR company ~* $1
        ORDER BY name`,
       [toWordStartPattern(search)],
+    );
+    return rows.map(toContact);
+  } catch (error) {
+    throw new Error(
+      "Failed to load contacts from the database. Check that it is reachable and that DATABASE_URL is set.",
+      { cause: error },
+    );
+  }
+}
+
+// Contacts due for a follow-up: never contacted, or last contacted `days` or
+// more days ago. Order: never contacted first, then the oldest contact first.
+// `limit` (optional) keeps only the first N, i.e. the most urgent.
+// "Today" is the database's CURRENT_DATE (its time zone, UTC on Supabase).
+export async function getContactsToFollowUp({
+  days = DEFAULT_DAYS,
+  limit,
+}: { days?: number; limit?: number } = {}): Promise<Contact[]> {
+  // Callers check input first, but the AI agent will pass values too: refuse bad ones here.
+  if (!isValidDays(days)) {
+    throw new RangeError(DAYS_ERROR);
+  }
+  if (limit !== undefined && !(Number.isInteger(limit) && limit >= 1)) {
+    throw new RangeError("The limit must be a whole number from 1.");
+  }
+
+  // The result depends on today's date: keep it out of the static shell.
+  await io();
+
+  try {
+    // CURRENT_DATE - $1::int is a date ($1 days ago). LIMIT NULL means "no limit".
+    // The date is a fixed day, so ordering by name breaks ties predictably.
+    const rows = await query<ContactRow>(
+      `SELECT ${CONTACT_COLUMNS}
+       FROM contacts
+       WHERE last_contacted IS NULL OR last_contacted <= CURRENT_DATE - $1::int
+       ORDER BY last_contacted ASC NULLS FIRST, name
+       LIMIT $2`,
+      [days, limit ?? null],
     );
     return rows.map(toContact);
   } catch (error) {

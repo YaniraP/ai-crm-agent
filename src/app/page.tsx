@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { getContacts } from "@/lib/contacts";
 import { hasUsableNotes } from "@/lib/follow-up-rules";
@@ -73,6 +74,9 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main>
       <h1>Contacts</h1>
+      <p>
+        <Link href="/follow-ups">Follow-ups</Link>
+      </p>
       <section>
         <h2>Add contact</h2>
         <ContactForm />

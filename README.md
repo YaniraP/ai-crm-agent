@@ -8,6 +8,7 @@ A small CRM for managing contacts, built as a learning project on the way to AI 
 - Add, edit and delete contacts (delete asks for confirmation)
 - Search by name or company, matching the start of words and ignoring capital letters
 - Validation in the app and in the database: required name, unique email (stored in lowercase), phone format
+- **Follow-ups dashboard** (`/follow-ups`): contacts not contacted in the last X days (default 14, from 1 to 365), never-contacted first, then the oldest contact. The number of days stays in the URL (`?days=30`).
 - **AI follow-up email:** one click writes a short, friendly email based on the contact's notes. Copy it, generate another, or open it as a draft in your email app or in Gmail. Nothing is sent automatically.
 
 
@@ -55,6 +56,8 @@ These are deliberate trade-offs for a single-user learning project:
 - **Native browser dialogs.** Confirmations and notices use the browser's built-in dialogs (`confirm` before deleting, `alert` when a contact no longer exists). They are simple and reliable, but not styled.
 - **Hard delete.** Deleting a contact removes it permanently, after a confirmation. A production CRM would usually use soft delete so contacts can be restored.
 - **Last write wins.** If the same contact is edited in two tabs, the last save overwrites the other.
+- **Follow-ups use the database's "today".** Days are counted from the database date (UTC on Supabase), so just after midnight in Spain "today" is still the previous day for an hour or two.
+- **Future "last contacted" dates.** They are allowed, and such contacts never show up in follow-ups until that date has passed.
 - **Search doesn't ignore accents.** "garcia" doesn't find "García".
 - **No authentication.** The app is meant to run locally. It must not be deployed publicly without adding login first.
 - **Fictional data only.** The sample contacts are invented. Real people's data would need a provider and setup that meet GDPR.
